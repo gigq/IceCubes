@@ -4,6 +4,7 @@ import Env
 import Foundation
 import Models
 import NetworkClient
+import SocialCore
 
 public struct AppAccountEntity: Identifiable, AppEntity {
   public var id: String { account.id }
@@ -12,10 +13,10 @@ public struct AppAccountEntity: Identifiable, AppEntity {
 
   public static let defaultQuery = DefaultAppAccountEntityQuery()
 
-  public static let typeDisplayRepresentation: TypeDisplayRepresentation = "AppAccount"
+  public static let typeDisplayRepresentation: TypeDisplayRepresentation = "Mastodon Account"
 
   public var displayRepresentation: DisplayRepresentation {
-    DisplayRepresentation(title: "\(account.accountName ?? account.server)")
+    DisplayRepresentation(title: "Mastodon · \(account.accountName ?? account.server)")
   }
 }
 
@@ -24,14 +25,16 @@ public struct DefaultAppAccountEntityQuery: EntityQuery {
 
   public func entities(for identifiers: [AppAccountEntity.ID]) async throws -> [AppAccountEntity] {
     return await AppAccountsManager.shared.availableAccounts.filter { account in
-      identifiers.contains { id in
+      account.network == .mastodon && identifiers.contains { id in
         id == account.id
       }
     }.map { AppAccountEntity(account: $0) }
   }
 
   public func suggestedEntities() async throws -> [AppAccountEntity] {
-    await AppAccountsManager.shared.availableAccounts.map { .init(account: $0) }
+    await AppAccountsManager.shared.availableAccounts
+      .filter { $0.network == .mastodon }
+      .map { .init(account: $0) }
   }
 
   public func defaultResult() async -> AppAccountEntity? {

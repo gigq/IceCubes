@@ -4,6 +4,7 @@ import DesignSystem
 import Env
 import Models
 import NetworkClient
+import SocialCore
 import SwiftData
 import SwiftUI
 import Timeline
@@ -43,12 +44,20 @@ struct TimelineTab: View {
 
   var body: some View {
     NavigationStack(path: $routerPath.path) {
-      TimelineView(
-        timeline: $timeline,
-        pinnedFilters: $pinnedFilters,
-        selectedTagGroup: $selectedTagGroup,
-        canFilterTimeline: canFilterTimeline
-      )
+      Group {
+        if timeline == .home,
+          appAccount.availableAccounts.contains(where: { $0.network == .bluesky })
+        {
+          UnifiedTimelineView()
+        } else {
+          TimelineView(
+            timeline: $timeline,
+            pinnedFilters: $pinnedFilters,
+            selectedTagGroup: $selectedTagGroup,
+            canFilterTimeline: canFilterTimeline
+          )
+        }
+      }
       .withAppRouter()
       .withSheetDestinations(
         sheetDestinations: $routerPath.presentedSheet,
@@ -69,7 +78,9 @@ struct TimelineTab: View {
           timeline = .trending
         }
       }
-      if !client.isAuth {
+      if !client.isAuth,
+        !appAccount.availableAccounts.contains(where: { $0.network == .bluesky })
+      {
         routerPath.presentedSheet = .addAccount
       }
     }

@@ -8,6 +8,7 @@ let package = Package(
   defaultLocalization: "en",
   platforms: [
     .iOS(.v18),
+    .macOS(.v14),
     .visionOS(.v1),
   ],
   products: [
@@ -17,12 +18,14 @@ let package = Package(
     )
   ],
   dependencies: [
+    .package(name: "SocialCore", path: "../SocialCore"),
     .package(url: "https://github.com/scinfu/SwiftSoup.git", from: "2.4.3")
   ],
   targets: [
     .target(
       name: "Models",
       dependencies: [
+        .product(name: "SocialCore", package: "SocialCore"),
         "SwiftSoup"
       ],
       swiftSettings: [
@@ -31,7 +34,10 @@ let package = Package(
     ),
     .testTarget(
       name: "ModelsTests",
-      dependencies: ["Models"]
+      dependencies: [
+        "Models",
+        .product(name: "SocialCore", package: "SocialCore"),
+      ]
     ),
   ]
 )

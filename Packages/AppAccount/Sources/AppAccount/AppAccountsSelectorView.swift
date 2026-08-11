@@ -1,5 +1,7 @@
 import DesignSystem
 import Env
+import Models
+import SocialCore
 import SwiftUI
 
 @MainActor
@@ -29,7 +31,7 @@ public struct AppAccountsSelectorView: View {
 
   private var preferredHeight: CGFloat {
     var baseHeight: CGFloat = 360
-    baseHeight += CGFloat(60 * accountsViewModel.count)
+    baseHeight += CGFloat(60 * appAccounts.availableAccounts.count)
     return baseHeight
   }
 
@@ -50,7 +52,14 @@ public struct AppAccountsSelectorView: View {
       isPresented.toggle()
       HapticManager.shared.fireHaptic(.buttonPress)
     } label: {
-      labelView
+      AccountCenterLabel(
+        mastodonAccount: currentAccount.account,
+        blueskyAccount: appAccounts.activeBlueskyAccount,
+        isLoadingMastodon: currentAccount.isLoadingAccount,
+        avatarConfig: avatarConfig,
+        showsBadge: !currentAccount.followRequests.isEmpty || showNotificationBadge,
+        accountCreationEnabled: accountCreationEnabled
+      )
         .contentShape(.circle)
     }
     .contextMenu {
@@ -69,6 +78,14 @@ public struct AppAccountsSelectorView: View {
           }
         }
         .tint(.primary)
+      }
+      if let bluesky = appAccounts.activeBlueskyAccount {
+        Button {
+          appAccounts.select(account: bluesky)
+        } label: {
+          Label(bluesky.accountName ?? "Bluesky", systemImage: "cloud.sun")
+          Text("Bluesky")
+        }
       }
     }
     .sheet(
@@ -106,33 +123,40 @@ public struct AppAccountsSelectorView: View {
     }
   }
 
-  @ViewBuilder
-  private var labelView: some View {
-    Group {
-      if let account = currentAccount.account, !currentAccount.isLoadingAccount {
-        AvatarView(account.avatar, config: avatarConfig)
-      } else {
-        AvatarView(config: avatarConfig)
-          .redacted(reason: .placeholder)
-          .allowsHitTesting(false)
-      }
-    }.overlay(alignment: .topTrailing) {
-      if !currentAccount.followRequests.isEmpty || showNotificationBadge, accountCreationEnabled {
-        Circle()
-          .fill(Color.red)
-          .frame(width: 9, height: 9)
-      }
-    }
-  }
-
   private var accountsView: some View {
     NavigationStack {
       List {
-        Section {
+        Section("Mastodon") {
           ForEach(accountsViewModel.sorted { $0.acct < $1.acct }, id: \.appAccount.id) {
             viewModel in
             AppAccountView(viewModel: viewModel, isParentPresented: $isPresented)
           }
+        }
+        #if !os(visionOS)
+          .listRowBackground(theme.secondaryBackgroundColor)
+        #endif
+
+        Section("Bluesky") {
+          let accounts = appAccounts.accountsByNetwork[.bluesky] ?? []
+          if accounts.isEmpty {
+            Text("No Bluesky account")
+              .foregroundStyle(.secondary)
+          } else {
+            ForEach(accounts) { account in
+              BlueskyAccountRow(
+                account: account,
+                isSelected: appAccounts.activeBlueskyAccount?.id == account.id
+              ) {
+                appAccounts.select(account: account)
+              }
+            }
+          }
+        }
+        #if !os(visionOS)
+          .listRowBackground(theme.secondaryBackgroundColor)
+        #endif
+
+        Section {
           addAccountButton
             .foregroundStyle(theme.labelColor)
         }
@@ -231,9 +255,84 @@ public struct AppAccountsSelectorView: View {
   private func refreshAccounts() {
     accountsViewModel = []
     for account in appAccounts.availableAccounts {
+      guard account.network == .mastodon else { continue }
       let viewModel: AppAccountViewModel = .init(
         appAccount: account, isInSettings: false, showBadge: true)
       accountsViewModel.append(viewModel)
     }
+  }
+}
+
+private struct AccountCenterLabel: View {
+  let mastodonAccount: Account?
+  let blueskyAccount: AppAccount?
+  let isLoadingMastodon: Bool
+  let avatarConfig: AvatarView.FrameConfig
+  let showsBadge: Bool
+  let accountCreationEnabled: Bool
+
+  var body: some View {
+    ZStack(alignment: .bottomTrailing) {
+      if let mastodonAccount, !isLoadingMastodon {
+        AvatarView(mastodonAccount.avatar, config: avatarConfig)
+      } else {
+        AvatarView(config: avatarConfig)
+          .redacted(reason: .placeholder)
+      }
+      if blueskyAccount != nil {
+        Image(systemName: "cloud.sun.fill")
+          .font(.caption2)
+          .foregroundStyle(.white)
+          .frame(width: 18, height: 18)
+          .background(.blue, in: Circle())
+          .overlay(Circle().stroke(.background, lineWidth: 2))
+          .offset(x: 4, y: 4)
+          .accessibilityHidden(true)
+      }
+    }
+    .allowsHitTesting(!isLoadingMastodon)
+    .overlay(alignment: .topTrailing) {
+      if showsBadge, accountCreationEnabled {
+        Circle()
+          .fill(Color.red)
+          .frame(width: 9, height: 9)
+      }
+    }
+    .accessibilityLabel("Account Center")
+    .accessibilityValue(blueskyAccount == nil ? "Mastodon" : "Mastodon and Bluesky")
+  }
+}
+
+private struct BlueskyAccountRow: View {
+  let account: AppAccount
+  let isSelected: Bool
+  let action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      HStack(spacing: 12) {
+        Image(systemName: "cloud.sun.fill")
+          .foregroundStyle(.white)
+          .frame(width: 40, height: 40)
+          .background(.blue, in: Circle())
+          .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 2) {
+          Text(account.accountName ?? "Bluesky account")
+            .foregroundStyle(.primary)
+          Text("Bluesky")
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+        }
+        Spacer()
+        if isSelected {
+          Image(systemName: "checkmark.circle.fill")
+            .foregroundStyle(.white, .green)
+            .accessibilityLabel("Selected")
+        }
+      }
+      .frame(minHeight: 44)
+      .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
   }
 }

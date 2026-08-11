@@ -8,6 +8,7 @@ import MediaUI
 import Models
 import NetworkClient
 import RevenueCat
+import SocialCore
 import StatusKit
 import SwiftData
 import SwiftUI
@@ -30,6 +31,7 @@ struct AppView: View {
   @State var iosTabs = iOSTabs.shared
   @State var selectedTabScrollToTop: Int = -1
   @State var timeline: TimelineFilter = .home
+  @State private var isUnifiedComposerPresented = false
 
   @AppStorage("timeline_pinned_filters") private var pinnedFilters: [TimelineFilter] = []
 
@@ -130,6 +132,9 @@ struct AppView: View {
       sheetDestinations: $appRouterPath.presentedSheet,
       routerPath: appRouterPath
     )
+    .sheet(isPresented: $isUnifiedComposerPresented) {
+      UnifiedComposerView()
+    }
     .environment(\.selectedTabScrollToTop, selectedTabScrollToTop)
   }
 
@@ -147,6 +152,10 @@ struct AppView: View {
 
   private func updateTab(with newTab: AppTab) {
     if newTab == .post {
+      if appAccountsManager.availableAccounts.contains(where: { $0.network == .bluesky }) {
+        isUnifiedComposerPresented = true
+        return
+      }
       #if os(visionOS)
         openWindow(
           value: WindowDestinationEditor.newStatusEditor(visibility: userPreferences.postVisibility)

@@ -14,7 +14,19 @@
 				<string>icecubesapp</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>AT Protocol OAuth</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>io.github.gigq</string>
+			</array>
+		</dict>
 	</array>
+	<key>IceCubesKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)$(BUNDLE_ID_PREFIX).IceCubesApp</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSUserActivityTypes</key>

@@ -12,6 +12,8 @@ IceCubesApp is an open-source application for accessing the decentralized social
 
 You can connect to any Mastodon instance, browse your timeline, interact with other users, and post updates and media.
 
+This fork also adds Bluesky support through AT Protocol OAuth. With one active identity per network, Home, Search, Notifications, and the composer can operate across Mastodon and Bluesky while replies and quotes stay locked to their source network.
+
 It's multiplatform and works on iOS, macOS, iPadOS, and visionOS.
 It has a dedicated UI with a sidebar on macOS and iPadOS.
 
@@ -160,3 +162,15 @@ cp IceCubesApp.xcconfig.template IceCubesApp.xcconfig
 
 3. Fill in the `DEVELOPMENT_TEAM` and `BUNDLE_ID_PREFIX` values. The first should have your Apple Team ID (which you can find by logging into the Apple Developer Portal). The latter is your domain in reverse notation or whatever you use as the prefix for your projects.
 4. Save your changes, and then you should be able to compile the project without any issues.
+
+### Bluesky OAuth setup
+
+Bluesky sign-in identifies this native app with the public metadata at
+`https://gigq.github.io/IceCubes/oauth-client-metadata.json`. Before testing a live sign-in:
+
+1. Publish this repository's `main` branch to `gigq/IceCubes`.
+2. Enable GitHub Pages with GitHub Actions as the source. The included Pages workflow deploys the `docs` directory.
+3. Confirm the metadata URL returns HTTP 200 with an `application/json` content type.
+4. Use the `io.github.gigq` bundle prefix so the registered `io.github.gigq:/oauth/callback` URL opens this app.
+
+The OAuth session, refresh token, and DPoP private key are stored in Keychain. Bluesky remote push notifications are intentionally not enabled; signed-in notification polling remains available in the app.

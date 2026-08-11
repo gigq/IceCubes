@@ -17,6 +17,8 @@ let package = Package(
     )
   ],
   dependencies: [
+    .package(name: "BlueskyClient", path: "../BlueskyClient"),
+    .package(name: "SocialCore", path: "../SocialCore"),
     .package(name: "NetworkClient", path: "../NetworkClient"),
     .package(name: "Models", path: "../Models"),
     .package(name: "Env", path: "../Env"),
@@ -26,6 +28,8 @@ let package = Package(
     .target(
       name: "AppAccount",
       dependencies: [
+        .product(name: "BlueskyClient", package: "BlueskyClient"),
+        .product(name: "SocialCore", package: "SocialCore"),
         .product(name: "NetworkClient", package: "NetworkClient"),
         .product(name: "Models", package: "Models"),
         .product(name: "Env", package: "Env"),

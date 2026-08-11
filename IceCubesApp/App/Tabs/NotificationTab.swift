@@ -4,6 +4,7 @@ import Env
 import Models
 import NetworkClient
 import Notifications
+import SocialCore
 import SwiftUI
 import Timeline
 
@@ -26,7 +27,15 @@ struct NotificationsTab: View {
 
   var body: some View {
     NavigationStack(path: $routerPath.path) {
-      NotificationsListView(lockedType: lockedType)
+      Group {
+        if appAccount.availableAccounts.contains(where: { $0.network == .bluesky }) {
+          UnifiedNotificationsView(
+            kinds: lockedType == .mention ? [.mention, .reply] : nil
+          )
+        } else {
+          NotificationsListView(lockedType: lockedType)
+        }
+      }
         .withAppRouter()
         .withSheetDestinations(
           sheetDestinations: $routerPath.presentedSheet,

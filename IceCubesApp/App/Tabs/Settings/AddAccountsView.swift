@@ -10,7 +10,7 @@ import SafariServices
 import SwiftUI
 
 @MainActor
-struct AddAccountView: View {
+struct MastodonAddAccountView: View {
   @Environment(\.webAuthenticationSession) private var webAuthenticationSession
   @Environment(\.dismiss) private var dismiss
   @Environment(\.scenePhase) private var scenePhase
@@ -31,6 +31,12 @@ struct AddAccountView: View {
   @State private var instanceSocialClient = InstanceSocialClient()
   @State private var searchingTask = Task<Void, Never> {}
   @State private var getInstanceDetailTask = Task<Void, Never> {}
+
+  private let onBack: (() -> Void)?
+
+  init(onBack: (() -> Void)? = nil) {
+    self.onBack = onBack
+  }
 
   private let instanceNamePublisher = PassthroughSubject<String, Never>()
 
@@ -89,7 +95,13 @@ struct AddAccountView: View {
         .scrollDismissesKeyboard(.immediately)
       #endif
       .toolbar {
-        CancelToolbarItem()
+        if let onBack {
+          ToolbarItem(placement: .cancellationAction) {
+            Button("Back", systemImage: "chevron.backward", action: onBack)
+          }
+        } else {
+          CancelToolbarItem()
+        }
       }
       .onAppear {
         isInstanceURLFieldFocused = true
