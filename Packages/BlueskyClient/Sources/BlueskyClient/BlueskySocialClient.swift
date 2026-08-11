@@ -1,5 +1,4 @@
 @preconcurrency import ATProtoKit
-import CryptoKit
 import Foundation
 import SocialCore
 
@@ -100,7 +99,7 @@ public final class BlueskySocialClient: SocialClient, Sendable {
         "collection": .string("app.bsky.feed.post"),
         "record": .object(record),
         "repo": .string(repositoryDID),
-        "rkey": .string(recordKey(for: idempotencyKey)),
+        "rkey": .string(BlueskyRecordKey.idempotentTID(for: idempotencyKey)),
         "validate": .boolean(true),
       ])
     )
@@ -456,11 +455,6 @@ public final class BlueskySocialClient: SocialClient, Sendable {
 
   private func iso8601(_ date: Date) -> String {
     Date.ISO8601FormatStyle(includingFractionalSeconds: true).format(date)
-  }
-
-  private func recordKey(for idempotencyKey: String) -> String {
-    let digest = SHA256.hash(data: Data(idempotencyKey.utf8))
-    return digest.map { String(format: "%02x", $0) }.joined().prefix(24).description
   }
 
   private func validate(_ cursor: SocialCursor?) throws {

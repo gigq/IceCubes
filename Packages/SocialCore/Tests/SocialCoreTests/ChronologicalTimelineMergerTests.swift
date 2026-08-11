@@ -2,26 +2,25 @@ import Foundation
 import Testing
 @testable import SocialCore
 
-struct BalancedTimelineMergerTests {
+struct ChronologicalTimelineMergerTests {
   @Test
-  func alternatesNetworksWhilePreservingSourceOrder() {
+  func ordersEveryNetworkByTimestamp() {
     let mastodon = account(.mastodon)
     let bluesky = account(.bluesky)
     let base = Date(timeIntervalSince1970: 1_000)
     let mastodonPosts = [
-      post("m1", account: mastodon, date: base.addingTimeInterval(4)),
-      post("m2", account: mastodon, date: base.addingTimeInterval(2)),
-      post("m3", account: mastodon, date: base),
+      post("m2", account: mastodon, date: base.addingTimeInterval(8)),
+      post("m1", account: mastodon, date: base.addingTimeInterval(9)),
     ]
     let blueskyPosts = [
-      post("b1", account: bluesky, date: base.addingTimeInterval(3)),
-      post("b2", account: bluesky, date: base.addingTimeInterval(1)),
+      post("b1", account: bluesky, date: base.addingTimeInterval(10)),
+      post("b2", account: bluesky, date: base),
     ]
 
-    var merger = BalancedTimelineMerger()
+    let merger = ChronologicalTimelineMerger()
     let merged = merger.merge([.mastodon: mastodonPosts, .bluesky: blueskyPosts])
 
-    #expect(merged.map(\.id.rawValue) == ["m1", "b1", "m2", "b2", "m3"])
+    #expect(merged.map(\.id.rawValue) == ["b1", "m1", "m2", "b2"])
   }
 
   @Test
@@ -34,10 +33,10 @@ struct BalancedTimelineMergerTests {
   }
 
   @Test
-  func removesDuplicatesWithoutReorderingTheSource() {
+  func removesDuplicatePosts() {
     let mastodon = account(.mastodon)
     let duplicate = post("m1", account: mastodon, date: .now)
-    var merger = BalancedTimelineMerger()
+    let merger = ChronologicalTimelineMerger()
 
     let merged = merger.merge([.mastodon: [duplicate, duplicate]])
 
@@ -62,4 +61,3 @@ private func post(_ id: String, account: SocialAccountID, date: Date) -> SocialP
     sourceAccountID: account
   )
 }
-

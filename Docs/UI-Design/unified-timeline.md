@@ -1,7 +1,7 @@
 # Unified Timeline Design Spec
 
 Source: Extension of the existing IceCubes home timeline
-Decision: Balanced unified feed with optional network filters
+Decision: Globally chronological unified feed with optional network filters
 
 ## Intent
 
@@ -13,7 +13,7 @@ Emotional context: Frequent, low-friction browsing where unstable rows or surpri
 
 ## Concept
 
-The existing timeline remains the visual anchor. Mastodon and Bluesky pages are merged deterministically and every row gains a small network/account source badge. The navigation title menu selects Unified, Mastodon, or Bluesky without adding another top-level tab. Separate source columns and network sections were rejected because they fragment reading and make unequal activity levels visually dominant.
+The existing timeline remains the visual anchor. Mastodon and Bluesky pages are merged deterministically by timestamp and every row gains a small network/account source badge. The navigation title menu selects Unified, Mastodon, or Bluesky without adding another top-level tab. Separate source columns and network sections were rejected because they fragment reading and no longer provide a single chronological view.
 
 Reference patterns: Apple Mail's unified inbox source identity, IceCubes' native timeline density, and Bluesky's post/thread affordances.
 
@@ -47,7 +47,7 @@ Reference patterns: Apple Mail's unified inbox source identity, IceCubes' native
 - Empty: Distinguish no accounts, both feeds empty, and a selected filter with no content.
 - Loading: Restore each source's cache immediately and refresh independently.
 - Error: Keep healthy-source content visible and show a retry for only the failed source.
-- Active: Maintain scroll position and source merge checkpoint during pagination and filter changes.
+- Active: Keep every source in newest-first timestamp order during pagination and filter changes.
 
 ## Motion & Interaction
 
@@ -58,4 +58,3 @@ Reference patterns: Apple Mail's unified inbox source identity, IceCubes' native
 
 - A globally ranked cross-network algorithm.
 - Deduplication of bridged or manually cross-posted content.
-

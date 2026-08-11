@@ -54,6 +54,8 @@ public struct UnifiedSearchView: View {
   @State private var model = UnifiedSearchModel()
   @State private var composerPost: SocialPost?
   @State private var isQuoting = false
+  @State private var profileDestination: UnifiedProfileDestination?
+  @State private var conversationDestination: UnifiedConversationDestination?
 
   public init() {}
 
@@ -79,22 +81,30 @@ public struct UnifiedSearchView: View {
         if !model.profiles.isEmpty {
           Section("People") {
             ForEach(model.profiles) { profile in
-              HStack(spacing: 10) {
-                AsyncImage(url: profile.avatarURL) { image in
-                  image.resizable().scaledToFill()
-                } placeholder: {
-                  Image(systemName: "person.crop.circle.fill").foregroundStyle(.secondary)
-                }
-                .frame(width: 40, height: 40)
-                .clipShape(Circle())
-                VStack(alignment: .leading) {
-                  HStack {
-                    Text(profile.displayName).font(.headline)
-                    NetworkBadge(network: profile.id.network)
+              NavigationLink {
+                UnifiedProfileView(profile: profile)
+              } label: {
+                HStack(spacing: 10) {
+                  AsyncImage(url: profile.avatarURL) { image in
+                    image.resizable().scaledToFill()
+                  } placeholder: {
+                    Image(systemName: "person.crop.circle.fill").foregroundStyle(.secondary)
                   }
-                  Text("@\(profile.handle)").font(.caption).foregroundStyle(.secondary)
+                  .frame(width: 40, height: 40)
+                  .clipShape(Circle())
+                  .accessibilityHidden(true)
+                  VStack(alignment: .leading) {
+                    HStack {
+                      Text(profile.displayName).font(.headline)
+                      NetworkBadge(network: profile.id.network)
+                    }
+                    Text("@\(profile.handle)").font(.caption).foregroundStyle(.secondary)
+                  }
                 }
               }
+              .accessibilityLabel(
+                "\(profile.displayName), @\(profile.handle), \(profile.id.network.displayName)"
+              )
             }
           }
         }
@@ -103,6 +113,8 @@ public struct UnifiedSearchView: View {
             ForEach(model.posts) { post in
               UnifiedPostRow(
                 post: post,
+                onOpenProfile: { profileDestination = .init(post: post) },
+                onOpenConversation: { conversationDestination = .init(post: post) },
                 onReply: {
                   isQuoting = false
                   composerPost = post
@@ -130,6 +142,15 @@ public struct UnifiedSearchView: View {
         await accounts.refreshSocialSessions()
         await model.search(registry: accounts.socialSessions)
       }
+    }
+    .navigationDestination(item: $profileDestination) { destination in
+      UnifiedProfileView(
+        profile: destination.post.author,
+        sourceAccountID: destination.post.sourceAccountID
+      )
+    }
+    .navigationDestination(item: $conversationDestination) { destination in
+      UnifiedThreadView(post: destination.post)
     }
     .sheet(item: $composerPost) { post in
       UnifiedComposerView(
@@ -248,8 +269,8 @@ public struct UnifiedNotificationsView: View {
   }
 }
 
-private extension SocialNotificationKind {
-  var description: String {
+extension SocialNotificationKind {
+  fileprivate var description: String {
     switch self {
     case .mention: "mentioned you"
     case .reply: "replied to you"
@@ -262,7 +283,7 @@ private extension SocialNotificationKind {
     }
   }
 
-  var symbolName: String {
+  fileprivate var symbolName: String {
     switch self {
     case .mention, .reply: "at"
     case .like: "heart.fill"

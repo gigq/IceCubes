@@ -35,7 +35,7 @@ enum BlueskyMapper {
     let replyRootVersion = record["reply"]?.objectValue?["root"]?.objectValue?["cid"]?.stringValue
     let attachments = attachments(from: value.embed)
     let quotedPost = quotedPost(from: value.embed)
-    let labels = value.labels?.map(\.value) ?? []
+    let labels = value.labels?.map(\.val) ?? []
 
     return SocialPost(
       id: SocialPostID(network: .bluesky, rawValue: value.uri),

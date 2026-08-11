@@ -53,8 +53,12 @@ public final class MastodonSocialClient: SocialClient, Sendable {
 
   public func profile(id: SocialProfileID) async throws -> SocialProfile {
     try validate(id)
-    let account: Account = try await client.get(endpoint: Accounts.accounts(id: id.rawValue))
-    return map(account)
+    async let account: Account = client.get(endpoint: Accounts.accounts(id: id.rawValue))
+    async let relationships: [Relationship] = client.get(
+      endpoint: Accounts.relationships(ids: [id.rawValue])
+    )
+    let (value, values) = try await (account, relationships)
+    return map(value, relationship: values.first)
   }
 
   public func posts(
@@ -228,6 +232,13 @@ public final class MastodonSocialClient: SocialClient, Sendable {
   }
 
   private func map(_ value: Account) -> SocialProfile {
+    map(value, relationship: nil)
+  }
+
+  private func map(
+    _ value: Account,
+    relationship: Relationship?
+  ) -> SocialProfile {
     SocialProfile(
       id: SocialProfileID(network: .mastodon, rawValue: value.id),
       displayName: value.displayName.nilIfEmpty ?? value.username,
@@ -237,7 +248,13 @@ public final class MastodonSocialClient: SocialClient, Sendable {
       bannerURL: value.header,
       followerCount: value.followersCount,
       followingCount: value.followingCount,
-      postCount: value.statusesCount
+      postCount: value.statusesCount,
+      viewer: SocialProfileViewerState(
+        isFollowing: relationship?.following ?? false,
+        isFollowedBy: relationship?.followedBy ?? false,
+        isMuted: relationship?.muting ?? false,
+        isBlocked: relationship?.blocking ?? false
+      )
     )
   }
 

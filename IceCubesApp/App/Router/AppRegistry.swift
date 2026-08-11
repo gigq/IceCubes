@@ -158,6 +158,9 @@ extension View {
         case .newStatusEditor(let visibility):
           StatusEditor.MainView(mode: .new(text: nil, visibility: visibility))
             .withEnvironments()
+        case .unifiedComposer:
+          UnifiedComposerView()
+            .withEnvironments()
         case .prefilledStatusEditor(let text, let visibility):
           StatusEditor.MainView(mode: .new(text: text, visibility: visibility))
             .withEnvironments()
