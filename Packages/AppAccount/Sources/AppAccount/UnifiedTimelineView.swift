@@ -39,14 +39,22 @@ final class UnifiedTimelineViewModel {
     isLoading = true
     errorMessage = nil
 
-    let sources = registry.activeAccounts.compactMap { account -> (SocialNetwork, any SocialClient)? in
+    let sources = registry.activeAccounts.compactMap {
+      account -> (SocialNetwork, any SocialClient)? in
       registry.client(for: account.id).map { (account.id.network, $0) }
     }
     var pages: [SocialNetwork: [SocialPost]] = [:]
     await withTaskGroup(of: (SocialNetwork, SocialPage<SocialPost>?).self) { group in
       for (network, client) in sources {
         group.addTask {
-          (network, try? await client.homeTimeline(cursor: nil, limit: 40))
+          do {
+            return (network, try await client.homeTimeline(cursor: nil, limit: 40))
+          } catch {
+            #if DEBUG
+              print("Unified timeline load failed for \(network): \(error)")
+            #endif
+            return (network, nil)
+          }
         }
       }
       for await (network, page) in group {
@@ -54,7 +62,7 @@ final class UnifiedTimelineViewModel {
       }
     }
 
-    var merger = BalancedTimelineMerger()
+    let merger = ChronologicalTimelineMerger()
     allPosts = merger.merge(pages)
     if allPosts.isEmpty, !sources.isEmpty {
       errorMessage = "No posts could be loaded. Pull to refresh and try again."
@@ -95,6 +103,8 @@ public struct UnifiedTimelineView: View {
   @State private var composerPost: SocialPost?
   @State private var isQuoting = false
   @State private var isComposerPresented = false
+  @State private var profileDestination: UnifiedProfileDestination?
+  @State private var conversationDestination: UnifiedConversationDestination?
 
   public init() {}
 
@@ -126,6 +136,8 @@ public struct UnifiedTimelineView: View {
           ForEach(model.visiblePosts) { post in
             UnifiedPostRow(
               post: post,
+              onOpenProfile: { profileDestination = .init(post: post) },
+              onOpenConversation: { conversationDestination = .init(post: post) },
               onReply: {
                 composerPost = post
                 isQuoting = false
@@ -155,20 +167,18 @@ public struct UnifiedTimelineView: View {
     }
     .navigationTitle("Home")
     .navigationBarTitleDisplayMode(.inline)
-    .toolbar {
-      ToolbarItem(placement: .primaryAction) {
-        Button {
-          composerPost = nil
-          isQuoting = false
-          isComposerPresented = true
-        } label: {
-          Label("New Post", systemImage: "square.and.pencil")
-        }
-      }
-    }
     .task { await reload() }
     .onChange(of: accounts.activeAccountIDs) { _, _ in
       Task { await reload() }
+    }
+    .navigationDestination(item: $profileDestination) { destination in
+      UnifiedProfileView(
+        profile: destination.post.author,
+        sourceAccountID: destination.post.sourceAccountID
+      )
+    }
+    .navigationDestination(item: $conversationDestination) { destination in
+      UnifiedThreadView(post: destination.post)
     }
     .sheet(isPresented: $isComposerPresented) {
       UnifiedComposerView(
@@ -186,42 +196,27 @@ public struct UnifiedTimelineView: View {
 
 struct UnifiedPostRow: View {
   let post: SocialPost
+  let onOpenProfile: () -> Void
+  let onOpenConversation: () -> Void
   let onReply: () -> Void
   let onQuote: () -> Void
   let onInteraction: (SocialInteraction, Bool) -> Void
+  var showsConversationControl = true
 
   @State private var isWarningRevealed = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
-      HStack(alignment: .top, spacing: 10) {
-        AsyncImage(url: post.author.avatarURL) { image in
-          image.resizable().scaledToFill()
-        } placeholder: {
-          Image(systemName: "person.crop.circle.fill")
-            .resizable()
-            .foregroundStyle(.secondary)
-        }
-        .frame(width: 42, height: 42)
-        .clipShape(Circle())
-
-        VStack(alignment: .leading, spacing: 2) {
-          HStack(spacing: 5) {
-            Text(post.author.displayName)
-              .font(.headline)
-              .lineLimit(1)
-            NetworkBadge(network: post.id.network)
-            Spacer(minLength: 4)
-            Text(post.createdAt, style: .relative)
-              .font(.caption)
-              .foregroundStyle(.secondary)
-          }
-          Text("@\(post.author.handle)")
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-        }
-      }
+      UnifiedPostAuthorHeader(
+        displayName: post.author.displayName,
+        handle: post.author.handle,
+        avatarURL: post.author.avatarURL,
+        network: post.id.network,
+        createdAt: post.createdAt,
+        showsConversationControl: showsConversationControl,
+        onOpenProfile: onOpenProfile,
+        onOpenConversation: onOpenConversation
+      )
 
       if post.moderation.visibility == .warn && !isWarningRevealed {
         Button {
@@ -232,42 +227,15 @@ struct UnifiedPostRow: View {
         }
         .buttonStyle(.bordered)
       } else {
-        if let warning = post.contentWarning, !warning.isEmpty {
-          Label(warning, systemImage: "exclamationmark.triangle")
-            .font(.subheadline.weight(.semibold))
-        }
-        Text(post.text)
-          .textSelection(.enabled)
-          .frame(maxWidth: .infinity, alignment: .leading)
-
-        if let quote = post.quotedPost {
-          VStack(alignment: .leading, spacing: 5) {
-            HStack {
-              Text(quote.author.displayName)
-                .font(.subheadline.weight(.semibold))
-              NetworkBadge(network: quote.id.network)
-            }
-            Text(quote.text)
-              .font(.subheadline)
-              .lineLimit(4)
+        if showsConversationControl {
+          Button(action: onOpenConversation) {
+            UnifiedPostContent(post: post)
           }
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .padding(10)
-          .background(.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
-          .accessibilityElement(children: .combine)
-          .accessibilityLabel("Quoted post by \(quote.author.displayName): \(quote.text)")
-        }
-
-        if let image = post.attachments.first(where: { $0.kind == .image || $0.kind == .animatedImage }) {
-          AsyncImage(url: image.previewURL ?? image.url) { image in
-            image.resizable().scaledToFill()
-          } placeholder: {
-            ProgressView()
-              .frame(maxWidth: .infinity, minHeight: 180)
-          }
-          .frame(maxWidth: .infinity, minHeight: 180, maxHeight: 320)
-          .clipShape(RoundedRectangle(cornerRadius: 12))
-          .accessibilityLabel(image.alternativeText ?? "Post image")
+          .buttonStyle(.plain)
+          .accessibilityLabel("View conversation: \(post.text)")
+          .accessibilityHint("Shows the full post and its replies")
+        } else {
+          UnifiedPostContent(post: post)
         }
       }
 
@@ -308,6 +276,122 @@ struct UnifiedPostRow: View {
       .buttonStyle(.plain)
     }
     .padding(.vertical, 6)
+  }
+}
+
+private struct UnifiedPostAuthorHeader: View {
+  let displayName: String
+  let handle: String
+  let avatarURL: URL?
+  let network: SocialNetwork
+  let createdAt: Date
+  let showsConversationControl: Bool
+  let onOpenProfile: () -> Void
+  let onOpenConversation: () -> Void
+
+  var body: some View {
+    HStack(alignment: .top, spacing: 6) {
+      Button(action: onOpenProfile) {
+        HStack(alignment: .top, spacing: 10) {
+          AsyncImage(url: avatarURL) { image in
+            image.resizable().scaledToFill()
+          } placeholder: {
+            Image(systemName: "person.crop.circle.fill")
+              .resizable()
+              .foregroundStyle(.secondary)
+          }
+          .frame(width: 42, height: 42)
+          .clipShape(Circle())
+          .accessibilityHidden(true)
+
+          VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 5) {
+              Text(displayName)
+                .font(.headline)
+                .lineLimit(1)
+              NetworkBadge(network: network)
+            }
+            Text("@\(handle)")
+              .font(.subheadline)
+              .foregroundStyle(.secondary)
+              .lineLimit(1)
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .contentShape(.rect)
+      }
+      .buttonStyle(.plain)
+      .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+      .accessibilityElement(children: .combine)
+      .accessibilityLabel("View profile for \(displayName), @\(handle), \(network.displayName)")
+
+      if showsConversationControl {
+        Button(action: onOpenConversation) {
+          HStack(spacing: 4) {
+            Text(createdAt, style: .relative)
+              .font(.caption)
+              .foregroundStyle(.secondary)
+            Image(systemName: "chevron.right")
+              .font(.caption.weight(.semibold))
+              .foregroundStyle(.tertiary)
+          }
+          .frame(minHeight: 44)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("View post conversation")
+        .accessibilityHint("Shows the full post and its replies")
+      }
+    }
+    .frame(minHeight: 44)
+  }
+}
+
+private struct UnifiedPostContent: View {
+  let post: SocialPost
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      if let warning = post.contentWarning, !warning.isEmpty {
+        Label(warning, systemImage: "exclamationmark.triangle")
+          .font(.subheadline.weight(.semibold))
+      }
+
+      Text(post.text)
+        .frame(maxWidth: .infinity, alignment: .leading)
+
+      if let quote = post.quotedPost {
+        VStack(alignment: .leading, spacing: 5) {
+          HStack {
+            Text(quote.author.displayName)
+              .font(.subheadline.weight(.semibold))
+            NetworkBadge(network: quote.id.network)
+          }
+          Text(quote.text)
+            .font(.subheadline)
+            .lineLimit(4)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Quoted post by \(quote.author.displayName): \(quote.text)")
+      }
+
+      if let image = post.attachments.first(where: {
+        $0.kind == .image || $0.kind == .animatedImage
+      }) {
+        AsyncImage(url: image.previewURL ?? image.url) { image in
+          image.resizable().scaledToFill()
+        } placeholder: {
+          ProgressView()
+            .frame(maxWidth: .infinity, minHeight: 180)
+        }
+        .frame(maxWidth: .infinity, minHeight: 180, maxHeight: 320)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .accessibilityLabel(image.alternativeText ?? "Post image")
+      }
+    }
+    .contentShape(.rect)
   }
 }
 
@@ -429,10 +513,12 @@ public struct UnifiedComposerView: View {
         Label(imagePickerTitle, systemImage: "photo.on.rectangle")
       }
       ForEach($images) { $image in
-        TextField("Image description (optional)", text: Binding(
-          get: { image.alternativeText ?? "" },
-          set: { image.alternativeText = $0.isEmpty ? nil : $0 }
-        ))
+        TextField(
+          "Image description (optional)",
+          text: Binding(
+            get: { image.alternativeText ?? "" },
+            set: { image.alternativeText = $0.isEmpty ? nil : $0 }
+          ))
       }
     } footer: {
       Text("Up to \(maximumImageCount) images. Descriptions are shared across selected networks.")
@@ -523,7 +609,8 @@ public struct UnifiedComposerView: View {
     var loaded: [SocialDraftImage] = []
     for item in items.prefix(maximumImageCount) {
       if let data = try? await item.loadTransferable(type: Data.self) {
-        let mimeType = item.supportedContentTypes
+        let mimeType =
+          item.supportedContentTypes
           .first(where: { $0.conforms(to: .image) })?
           .preferredMIMEType ?? "image/jpeg"
         loaded.append(SocialDraftImage(data: data, mimeType: mimeType))
@@ -554,6 +641,9 @@ public struct UnifiedComposerView: View {
               _ = try await client.publish(draft, idempotencyKey: key)
               return (id, true)
             } catch {
+              #if DEBUG
+                print("Unified composer publish failed for \(id.network): \(error)")
+              #endif
               return (id, false)
             }
           }
@@ -575,7 +665,8 @@ public struct UnifiedComposerView: View {
       } else {
         selectedAccountIDs = failedIDs
         let failures = failedIDs.map(\.network.displayName).sorted()
-        errorMessage = "Posting failed on \(failures.joined(separator: " and ")). Successful destinations were removed; Post now retries only the failed destination."
+        errorMessage =
+          "Posting failed on \(failures.joined(separator: " and ")). Successful destinations were removed; Post now retries only the failed destination."
       }
     }
   }
@@ -586,11 +677,11 @@ public struct UnifiedComposerView: View {
       "Choose at least one destination."
     case .empty:
       nil
-    case let .textTooLong(maximum):
+    case .textTooLong(let maximum):
       "Text must be \(maximum) characters or fewer."
-    case let .tooManyImages(maximum):
+    case .tooManyImages(let maximum):
       "Choose no more than \(maximum) images."
-    case let .imageTooLarge(maximumBytes):
+    case .imageTooLarge(let maximumBytes):
       "Each image must be under \(ByteCountFormatter.string(fromByteCount: Int64(maximumBytes), countStyle: .file))."
     case .unsupportedReplyDestination:
       "Replies can only be sent to the source network."

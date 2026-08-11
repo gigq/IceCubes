@@ -33,6 +33,10 @@ struct TimelineTab: View {
 
   private let canFilterTimeline: Bool
 
+  private var hasBlueskyAccount: Bool {
+    appAccount.activeBlueskyAccount != nil
+  }
+
   init(
     canFilterTimeline: Bool = false, timeline: Binding<TimelineFilter>,
     pinedFilters: Binding<[TimelineFilter]> = .constant([])
@@ -74,6 +78,8 @@ struct TimelineTab: View {
         didAppear = true
         if client.isAuth {
           timeline = lastTimelineFilter
+        } else if hasBlueskyAccount {
+          timeline = .home
         } else {
           timeline = .trending
         }
@@ -91,6 +97,9 @@ struct TimelineTab: View {
       resetTimelineFilter()
     }
     .onChange(of: currentAccount.account?.id) {
+      resetTimelineFilter()
+    }
+    .onChange(of: appAccount.activeBlueskyAccount?.id) {
       resetTimelineFilter()
     }
     .onChange(of: client.id) {
@@ -159,7 +168,7 @@ struct TimelineTab: View {
           .tint(.label)
       }
     }
-    if client.isAuth {
+    if client.isAuth || hasBlueskyAccount {
       ToolbarTab(routerPath: $routerPath)
     } else {
       ToolbarItem(placement: .navigationBarTrailing) {
@@ -252,7 +261,15 @@ struct TimelineTab: View {
     }
   }
 
+  @ViewBuilder
   private var timelineFiltersButtons: some View {
+    if hasBlueskyAccount && !client.isAuth {
+      Button {
+        timeline = .home
+      } label: {
+        Label(TimelineFilter.home.localizedTitle(), systemImage: TimelineFilter.home.iconName())
+      }
+    }
     ForEach(TimelineFilter.availableTimeline(client: client), id: \.self) { timeline in
       Button {
         self.timeline = timeline
@@ -356,6 +373,8 @@ struct TimelineTab: View {
   private func resetTimelineFilter() {
     if client.isAuth, canFilterTimeline {
       timeline = lastTimelineFilter
+    } else if hasBlueskyAccount {
+      timeline = .home
     } else if !client.isAuth {
       timeline = .trending
     }

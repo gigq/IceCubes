@@ -94,7 +94,7 @@ public actor BlueskyOAuthService {
     )
     authorizationComponents?.queryItems = [
       URLQueryItem(name: "client_id", value: metadata.clientID.absoluteString),
-      URLQueryItem(name: "request_uri", value: par.requestURI),
+      URLQueryItem(name: "request_uri", value: par.requestUri),
     ]
     guard let authorizationURL = authorizationComponents?.url else {
       throw BlueskyOAuthError.unsupportedAuthorizationServer
@@ -327,8 +327,8 @@ private struct AuthorizationServerMetadata: Decodable {
   let requireRequestURIRegistration: Bool?
 }
 
-private struct PushedAuthorizationResponse: Decodable {
-  let requestURI: String
+struct PushedAuthorizationResponse: Decodable {
+  let requestUri: String
   let expiresIn: Int
 }
 

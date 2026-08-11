@@ -76,7 +76,11 @@ import SwiftUI
   public func add(account: AppAccount) {
     do {
       try account.save()
-      availableAccounts.append(account)
+      if let index = availableAccounts.firstIndex(where: { $0.id == account.id }) {
+        availableAccounts[index] = account
+      } else {
+        availableAccounts.append(account)
+      }
       if account.network == .mastodon {
         currentAccount = account
       } else {

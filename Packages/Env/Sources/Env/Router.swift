@@ -59,6 +59,7 @@ public enum SheetDestination: Identifiable, Hashable {
   }
 
   case newStatusEditor(visibility: Models.Visibility)
+  case unifiedComposer
   case prefilledStatusEditor(text: String, visibility: Models.Visibility)
   case imageURL(urls: [URL], caption: String?, altTexts: [String]?, visibility: Models.Visibility)
   case editStatusEditor(status: Status)
@@ -89,6 +90,8 @@ public enum SheetDestination: Identifiable, Hashable {
     case .editStatusEditor, .newStatusEditor, .replyToStatusEditor, .quoteStatusEditor,
       .mentionStatusEditor, .quoteLinkStatusEditor, .prefilledStatusEditor, .imageURL:
       "statusEditor"
+    case .unifiedComposer:
+      "unifiedComposer"
     case .listCreate:
       "listCreate"
     case .listEdit:

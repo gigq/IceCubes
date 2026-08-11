@@ -111,7 +111,7 @@ struct BlueskyProfileView: Decodable, Sendable {
 }
 
 struct BlueskyLabel: Decodable, Sendable {
-  let value: String
+  let val: String
 }
 
 enum BlueskyEmbedView: Decodable, Sendable {

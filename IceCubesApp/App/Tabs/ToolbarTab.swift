@@ -9,6 +9,7 @@ struct ToolbarTab: ToolbarContent {
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
   @Environment(UserPreferences.self) private var userPreferences
+  @Environment(AppAccountsManager.self) private var appAccounts
 
   @Binding var routerPath: RouterPath
   
@@ -16,9 +17,21 @@ struct ToolbarTab: ToolbarContent {
 
   var body: some ToolbarContent {
     if !isSecondaryColumn {
-      statusEditorToolbarItem(
-        routerPath: routerPath,
-        visibility: userPreferences.postVisibility)
+      if appAccounts.activeBlueskyAccount != nil {
+        ToolbarItem(placement: .navigationBarTrailing) {
+          Button {
+            routerPath.presentedSheet = .unifiedComposer
+          } label: {
+            Image(systemName: "square.and.pencil")
+              .accessibilityLabel("accessibility.tabs.timeline.new-post.label")
+          }
+          .tint(.label)
+        }
+      } else {
+        statusEditorToolbarItem(
+          routerPath: routerPath,
+          visibility: userPreferences.postVisibility)
+      }
       if #available(iOS 26.0, *) {
         ToolbarItem(placement: .navigationBarLeading) {
           AppAccountsSelectorView(
