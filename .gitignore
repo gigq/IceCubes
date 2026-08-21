@@ -93,3 +93,8 @@ IceCubesApp.xcconfig
 *.resolved
 buildServer.json
 /.playwright-mcp
+
+# Local secrets (Bluesky test account, API keys) — never commit
+.env
+.env.*
+!.env.template
